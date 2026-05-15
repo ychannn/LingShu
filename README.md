@@ -37,12 +37,20 @@
 
 ### 当前本机约定
 
-本项目开发环境将 Rust 工具链和缓存放在 D 盘：
+本项目开发环境将 Rust 工具链、Cargo 缓存和 Ollama 模型目录放在 D 盘，避免占用 C 盘：
 
 ```powershell
 $env:RUSTUP_HOME = "D:\dev\rust\rustup"
 $env:CARGO_HOME = "D:\dev\rust\cargo"
+$env:OLLAMA_MODELS = "D:\dev\ollama\models"
 ```
+
+用户级环境变量也应保持一致。当前本机已验证：
+
+- Rust 工具链目录：`D:\dev\rust\rustup`
+- Cargo 缓存目录：`D:\dev\rust\cargo`
+- Ollama 模型目录：`D:\dev\ollama\models`
+- Visual Studio Build Tools 安装目录：`D:\dev\vs-build-tools`
 
 如果你在新终端里构建，建议先确认：
 
@@ -51,6 +59,7 @@ rustc --version
 cargo --version
 node -v
 npm -v
+ollama --version
 ```
 
 ## 安装依赖
@@ -66,6 +75,19 @@ npm run tauri dev
 ```
 
 ## 构建
+
+前端构建：
+
+```powershell
+npm run build
+```
+
+Rust 后端检查：
+
+```powershell
+cd src-tauri
+cargo check
+```
 
 仅构建桌面应用本体：
 
@@ -87,6 +109,22 @@ npm run tauri build
 
 注意：Windows MSI 打包依赖 WiX。Tauri 默认可能把 WiX 工具缓存到用户目录，后续需要再统一调整缓存位置。
 
+### 当前构建状态
+
+已验证通过：
+
+- `npm run build`
+- `cargo check`
+- `npm run tauri build -- --no-bundle`
+
+已生成应用本体：
+
+```text
+D:\projects\LingShu\src-tauri\target\release\lingshu.exe
+```
+
+完整 MSI 打包目前暂不作为 MVP 必需项，后续会统一处理 WiX 缓存和安装包输出目录。
+
 ## 模型计划
 
 第一版先只接一个本地小模型，推荐 Qwen：
@@ -96,6 +134,19 @@ ollama pull qwen2.5:1.5b-instruct
 ```
 
 当前代码仍使用规则版 AI 占位，不依赖 Ollama 即可运行。后续会把摘要、分类、命名建议和问答切换到 Qwen provider。
+
+如果希望模型下载到 D 盘，请先设置：
+
+```powershell
+[Environment]::SetEnvironmentVariable("OLLAMA_MODELS", "D:\dev\ollama\models", "User")
+```
+
+设置后重启 Ollama，再执行模型下载：
+
+```powershell
+ollama pull qwen2.5:1.5b-instruct
+ollama list
+```
 
 ## 数据存储
 
