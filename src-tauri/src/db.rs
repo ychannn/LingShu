@@ -303,6 +303,29 @@ impl AppDb {
             ],
         )
         .map_err(|err| err.to_string())?;
+        conn.execute(
+            r#"
+            UPDATE learning_jobs
+            SET status = 'completed', updated_at = ?2
+            WHERE file_id = ?1 AND status = 'queued'
+            "#,
+            params![suggestion.file_id, suggestion.generated_at],
+        )
+        .map_err(|err| err.to_string())?;
+        Ok(())
+    }
+
+    pub fn mark_file_unavailable(&self, path: &Path) -> Result<(), String> {
+        let conn = self.conn.lock().map_err(|err| err.to_string())?;
+        conn.execute(
+            r#"
+            UPDATE files
+            SET status = 'missing', last_indexed_at = ?2
+            WHERE path = ?1
+            "#,
+            params![normalize_path(path), now_ts()],
+        )
+        .map_err(|err| err.to_string())?;
         Ok(())
     }
 
@@ -323,13 +346,16 @@ impl AppDb {
                 FROM files f
                 LEFT JOIN file_contents c ON c.file_id = f.id
                 LEFT JOIN ai_suggestions s ON s.file_id = f.id
-                WHERE ?1 = '%%'
-                   OR f.original_name LIKE ?1
-                   OR f.relative_path LIKE ?1
-                   OR c.text_excerpt LIKE ?1
-                   OR s.summary LIKE ?1
-                   OR s.category LIKE ?1
-                   OR s.suggested_name LIKE ?1
+                WHERE f.status = 'available'
+                  AND (
+                    ?1 = '%%'
+                    OR f.original_name LIKE ?1
+                    OR f.relative_path LIKE ?1
+                    OR c.text_excerpt LIKE ?1
+                    OR s.summary LIKE ?1
+                    OR s.category LIKE ?1
+                    OR s.suggested_name LIKE ?1
+                  )
                 ORDER BY f.modified_at DESC
                 LIMIT ?2
                 "#,

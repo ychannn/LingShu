@@ -28,8 +28,15 @@ type FileRecord = {
   suggested_name?: string | null;
 };
 
+type WatchStatus = {
+  workspace_id: number;
+  path: string;
+  active: boolean;
+};
+
 function App() {
   const [workspace, setWorkspace] = useState<WorkspaceSummary | null>(null);
+  const [watchStatus, setWatchStatus] = useState<WatchStatus | null>(null);
   const [files, setFiles] = useState<FileRecord[]>([]);
   const [selectedFile, setSelectedFile] = useState<FileRecord | null>(null);
   const [query, setQuery] = useState("");
@@ -59,8 +66,14 @@ function App() {
     setStatus("正在扫描工作区并学习文件内容...");
     try {
       const summary = await invoke<WorkspaceSummary>("scan_workspace", { path });
+      const watcher = await invoke<WatchStatus | null>("watcher_status");
       setWorkspace(summary);
-      setStatus(`扫描完成：已索引 ${summary.file_count} 个文件。`);
+      setWatchStatus(watcher);
+      setStatus(
+        watcher?.active
+          ? `扫描完成：已索引 ${summary.file_count} 个文件，自学习监听已启动。`
+          : `扫描完成：已索引 ${summary.file_count} 个文件。`,
+      );
       await search("");
     } catch (error) {
       setStatus(`扫描失败：${String(error)}`);
@@ -118,7 +131,25 @@ function App() {
 
   useEffect(() => {
     search("").catch(() => undefined);
+    invoke<WatchStatus | null>("watcher_status")
+      .then(setWatchStatus)
+      .catch(() => undefined);
   }, []);
+
+  useEffect(() => {
+    if (!workspace) {
+      return;
+    }
+
+    const timer = window.setInterval(() => {
+      search(query).catch(() => undefined);
+      invoke<WatchStatus | null>("watcher_status")
+        .then(setWatchStatus)
+        .catch(() => undefined);
+    }, 5000);
+
+    return () => window.clearInterval(timer);
+  }, [workspace, query]);
 
   return (
     <main className="app-shell">
@@ -139,6 +170,7 @@ function App() {
             <strong>{workspace.name}</strong>
             <small>{workspace.path}</small>
             <small>{workspace.file_count} 个文件已索引</small>
+            <small>{watchStatus?.active ? "自学习监听中" : "自学习监听未启动"}</small>
           </section>
         ) : (
           <section className="workspace-card muted">

@@ -40,8 +40,16 @@ pub fn scan_workspace(db: &AppDb, workspace_path: &str) -> Result<WorkspaceSumma
     db.workspace_summary(workspace.id)
 }
 
-fn index_file(db: &AppDb, workspace_id: i64, root: &Path, path: &Path) -> Result<(), String> {
+pub fn index_file(db: &AppDb, workspace_id: i64, root: &Path, path: &Path) -> Result<(), String> {
+    if !should_index_path(path) {
+        return Ok(());
+    }
+
     let metadata = fs::metadata(path).map_err(|err| err.to_string())?;
+    if !metadata.is_file() {
+        return Ok(());
+    }
+
     let original_name = path
         .file_name()
         .and_then(|name| name.to_str())
@@ -88,8 +96,19 @@ fn index_file(db: &AppDb, workspace_id: i64, root: &Path, path: &Path) -> Result
 
 fn should_enter(entry: &DirEntry) -> bool {
     let file_name = entry.file_name().to_string_lossy();
-    !matches!(
-        file_name.as_ref(),
+    !is_ignored_name(file_name.as_ref())
+}
+
+pub fn should_index_path(path: &Path) -> bool {
+    !path
+        .components()
+        .filter_map(|component| component.as_os_str().to_str())
+        .any(is_ignored_name)
+}
+
+fn is_ignored_name(name: &str) -> bool {
+    matches!(
+        name,
         ".git" | "node_modules" | "target" | "dist" | ".next" | ".turbo"
     )
 }
